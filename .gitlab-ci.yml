@@ -1,0 +1,29 @@
+stages:
+  - deploy
+
+deploy_producao:
+  stage: deploy
+  tags:
+    - hbplab
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+  variables:
+    GIT_STRATEGY: none
+    COMPOSE_BAKE: "false"
+  script:
+    - cd /opt/apps/intranet-bp
+    - git fetch origin main
+    - git reset --hard origin/main
+    - docker compose build backend
+    - docker compose build frontend
+    - docker compose up -d --no-build
+    # Migrations idempotentes (initdb só roda em volume novo)
+    - docker exec -i hbp_postgres sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < backend/migrations/007_secretaria_role.sql
+    - docker exec -i hbp_postgres sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < backend/migrations/008_escala_folder.sql
+    - docker exec -i hbp_postgres sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < backend/migrations/009_escala_acessos.sql
+    - docker exec -i hbp_postgres sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < backend/migrations/010_escala_historico.sql
+    - docker exec -i hbp_postgres sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < backend/migrations/011_comissoes_folder.sql
+    - docker exec -i hbp_postgres sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < backend/migrations/016_comissoes_hospitalares_protegida.sql
+    - docker exec -i hbp_postgres sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < backend/migrations/017_atas_rascunhos.sql
+    - docker exec -i hbp_postgres sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < backend/migrations/018_comissoes_subpastas_padrao.sql
+    - docker exec -i hbp_postgres sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < backend/migrations/015_fix_mojibake_nomes.sql
